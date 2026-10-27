@@ -1,0 +1,99 @@
+[workspace]
+authors = ["HU Xuesong <87519979+huxs001@users.noreply.github.com>"]
+channels = ["conda-forge/label/mpi-external", "conda-forge"]
+name = "dock6-hpc"
+platforms = [{ platform = "linux-64", glibc = "2.17", linux = "3.10" }]
+version = "0.1.0"
+
+# The default environment only carries the conda-forge `mpi-external` OpenMPI
+# stub and zlib; there is no MPI runtime, compiler or Perl/Python in the Pixi
+# environment. mpicxx/mpirun come from the cluster module that
+# activate_mpi.sh loads, and the build uses the host flex, bison/yacc, make,
+# perl and python3.
+#
+# The resulting pkg/dock6/bin/dock6.mpi links against the cluster OpenMPI
+# shared libraries, so it must be run with the same module loaded.
+
+[activation]
+scripts = ["activate_mpi.sh"]
+
+[activation.env]
+DOCK6_HOME = "$PIXI_PROJECT_ROOT/pkg/dock6"
+
+[dependencies]
+openmpi = { version = ">=5.0.8,<6", build = "external_*" }
+zlib = ">=1.3,<2"
+
+[tasks._fetch]
+description = "Download the DOCK6 source archive for the selected release tag."
+args = [{ arg = "version", default = "v6.13.1" }]
+cmd = """
+mkdir -p pkg \
+&& test -s pkg/dock6-{{ version }}.tar.gz || \
+    curl -L -o pkg/dock6-{{ version }}.tar.gz \
+        https://codeload.github.com/docking-org/dock6/tar.gz/refs/tags/{{ version }}
+"""
+outputs = ["pkg/dock6-{{ version }}.tar.gz"]
+
+[tasks._unpack]
+description = "Unpack the DOCK6 source archive into pkg/dock6."
+args = [{ arg = "version", default = "v6.13.1" }]
+depends-on = [{ task = "_fetch", args = ["{{ version }}"] }]
+cmd = """
+rm -rf pkg/dock6 \
+&& mkdir -p pkg/dock6 \
+&& tar -xzf pkg/dock6-{{ version }}.tar.gz \
+    --strip-components=1 -C pkg/dock6 \
+&& echo {{ version }} > pkg/dock6/.dock6-release \
+&& chmod +x pkg/dock6/install/configure \
+&& grep -rlI '^#!' pkg/dock6 | xargs chmod +x
+"""
+outputs = ["pkg/dock6/.dock6-release"]
+
+[tasks.configure]
+description = "Generate install/config.h for the cluster OpenMPI build."
+depends-on = ["_unpack"]
+cmd = """
+cd pkg/dock6/install \
+&& : "${MPI_HOME:?activate_mpi.sh did not load the cluster OpenMPI module}" \
+&& sh ./configure gnu parallel \
+&& sh "$PIXI_PROJECT_ROOT/../scripts/patch-config.sh" config.h
+"""
+
+[tasks.utils]
+description = "Build the serial utilities (grid, showbox, ...) the tests need."
+depends-on = ["_unpack"]
+cmd = """
+cd pkg/dock6/install \
+&& sh ./configure gnu \
+&& sh "$PIXI_PROJECT_ROOT/../scripts/patch-config.sh" config.h \
+&& make utils \
+&& sh ./configure gnu parallel \
+&& sh "$PIXI_PROJECT_ROOT/../scripts/patch-config.sh" config.h
+"""
+outputs = ["pkg/dock6/bin/showbox", "pkg/dock6/bin/grid"]
+
+[tasks.mpi]
+description = "Build pkg/dock6/bin/dock6.mpi with the cluster OpenMPI."
+depends-on = ["configure", "utils"]
+cmd = "cd pkg/dock6/install && make parallel"
+outputs = ["pkg/dock6/bin/dock6.mpi"]
+
+[tasks.test]
+description = "Run the DOCK6 MPI test cases with the cluster mpirun."
+depends-on = ["mpi"]
+cmd = """
+cd pkg/dock6/install/test \
+&& make -e -C ./mpi clean \
+&& make -e -C ./mpi test rdkittest
+"""
+
+[tasks.check]
+description = "Print every non-empty *.dif left behind by a failed comparison."
+cmd = "cd pkg/dock6/install/test && make check"
+
+[tasks.clean]
+cmd = "cd pkg/dock6/install && make clean"
+
+[tasks.distclean]
+cmd = "cd pkg/dock6/install && make distclean"

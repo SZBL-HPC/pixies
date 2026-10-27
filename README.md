@@ -65,3 +65,28 @@ environment, where `mpirun` is on `PATH`:
 ```bash
 pixi run -e mpi test-mpi
 ```
+
+## DOCK6 HPC (cluster MPI modules)
+
+`dock6/hpc` is a separate `linux-64` workspace that builds only the parallel
+`dock6.mpi` against the cluster OpenMPI module instead of a conda-forge MPI.
+Use it on a machine where `module unload/load` manages MPI (for example `ln01`):
+
+```bash
+cd dock6/hpc
+pixi run mpi     # pkg/dock6/bin/dock6.mpi
+pixi run test    # MPI test cases via $MPI_HOME/bin/mpirun
+```
+
+The default environment only installs the conda-forge `mpi-external` stub and
+`zlib`; `activate_mpi.sh` loads `gcc/14.2.0` + `openmpi/5.0.8-gcc14.2.0`,
+exports `MPI_HOME`/`OMPI_CC`/`OMPI_CXX`/`OMPI_FC`, and prepends
+`pkg/dock6/bin` to `PATH`. `flex`, `bison`, `make`, `perl` and `python3` come
+from the host. If the module system is unavailable the script warns and leaves
+the environment usable, but `pixi run configure` then fails on the missing
+`MPI_HOME`.
+
+The `test` task first builds the serial utilities (`grid`, `showbox`) because
+the MPI test cases need `grid_generation/grid.nrg`, then reruns
+`configure gnu parallel` so `dock6.mpi` is the only binary produced.
+
