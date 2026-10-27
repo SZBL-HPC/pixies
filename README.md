@@ -70,7 +70,14 @@ pixi run -e mpi test-mpi
 
 `dock6/hpc` is a separate `linux-64` workspace that builds only the parallel
 `dock6.mpi` against the cluster OpenMPI module instead of a conda-forge MPI.
-Use it on a machine where `module unload/load` manages MPI (for example `ln01`):
+Two Slurm clusters are supported, each with its own activation script. Both are
+listed in `[activation]`; each one probes for its own module tree and returns
+quietly when it is absent.
+
+| Cluster | Login node | Install prefix | Module |
+| --- | --- | --- | --- |
+| 1 | `ln01` | `/lustre/software/pixi/dock6` | `openmpi/5.0.8-gcc14.2.0` |
+| 2 | `ln03` | `/lenovofs1/software/pixi/dock6` | `openmpi/5.0.8-gcc14.2-cuda12.8` |
 
 ```bash
 cd dock6/hpc
@@ -79,14 +86,20 @@ pixi run test    # MPI test cases via $MPI_HOME/bin/mpirun
 ```
 
 The default environment only installs the conda-forge `mpi-external` stub and
-`zlib`; `activate_mpi.sh` loads `gcc/14.2.0` + `openmpi/5.0.8-gcc14.2.0`,
-exports `MPI_HOME`/`OMPI_CC`/`OMPI_CXX`/`OMPI_FC`, and prepends
-`pkg/dock6/bin` to `PATH`. `flex`, `bison`, `make`, `perl` and `python3` come
-from the host. If the module system is unavailable the script warns and leaves
-the environment usable, but `pixi run configure` then fails on the missing
-`MPI_HOME`.
+`zlib`; `activate_mpi1.sh` (cluster 1, `/lustre/software/Modules`) and
+`activate_mpi2.sh` (cluster 2, `/lenovofs1/software/modulefiles`) load the
+matching GCC + OpenMPI module, export
+`MPI_HOME`/`OMPI_CC`/`OMPI_CXX`/`OMPI_FC`, and prepend `pkg/dock6/bin` to
+`PATH`. `flex`, `bison`, `make`, `perl` and `python3` come from the host. If
+neither module tree exists both scripts warn and leave the environment usable,
+but `pixi run configure` then fails on the missing `MPI_HOME`.
 
 The `test` task first builds the serial utilities (`grid`, `showbox`) because
 the MPI test cases need `grid_generation/grid.nrg`, then reruns
 `configure gnu parallel` so `dock6.mpi` is the only binary produced.
+
+Both sites are verified: `pixi run test` exits 0 with all MPI cases PASSED on
+`ln01` and `ln03`. On `ln03` OpenMPI prints a harmless
+`unable to open mca_accelerator_cuda: libcuda.so.1` warning on login nodes
+because the selected module also ships the CUDA accelerator component.
 

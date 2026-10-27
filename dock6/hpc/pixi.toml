@@ -7,15 +7,20 @@ version = "0.1.0"
 
 # The default environment only carries the conda-forge `mpi-external` OpenMPI
 # stub and zlib; there is no MPI runtime, compiler or Perl/Python in the Pixi
-# environment. mpicxx/mpirun come from the cluster module that
-# activate_mpi.sh loads, and the build uses the host flex, bison/yacc, make,
-# perl and python3.
+# environment. mpicxx/mpirun come from the cluster module, and the build uses
+# the host flex, bison/yacc, make, perl and python3.
+#
+# Two Slurm clusters are supported, each with its own activation script:
+#   activate_mpi1.sh  ln01, /lustre/software/Modules      openmpi/5.0.8-gcc14.2.0
+#   activate_mpi2.sh  ln03, /lenovofs1/software/modulefiles openmpi/5.0.8-gcc14.2-cuda12.8
+# Both scripts probe for their own module tree and return quietly when it is
+# absent, so listing both here is safe on either cluster.
 #
 # The resulting pkg/dock6/bin/dock6.mpi links against the cluster OpenMPI
-# shared libraries, so it must be run with the same module loaded.
+# shared libraries, so it must be run with the same environment activated.
 
 [activation]
-scripts = ["activate_mpi.sh"]
+scripts = ["activate_mpi1.sh", "activate_mpi2.sh"]
 
 [activation.env]
 DOCK6_HOME = "$PIXI_PROJECT_ROOT/pkg/dock6"
@@ -55,9 +60,9 @@ description = "Generate install/config.h for the cluster OpenMPI build."
 depends-on = ["_unpack"]
 cmd = """
 cd pkg/dock6/install \
-&& : "${MPI_HOME:?activate_mpi.sh did not load the cluster OpenMPI module}" \
+&& : "${MPI_HOME:?activate_mpi1.sh/activate_mpi2.sh did not load a cluster OpenMPI module}" \
 && sh ./configure gnu parallel \
-&& sh "$PIXI_PROJECT_ROOT/../scripts/patch-config.sh" config.h
+&& sh "$PIXI_PROJECT_ROOT/scripts/patch-config.sh" config.h
 """
 
 [tasks.utils]
@@ -66,10 +71,10 @@ depends-on = ["_unpack"]
 cmd = """
 cd pkg/dock6/install \
 && sh ./configure gnu \
-&& sh "$PIXI_PROJECT_ROOT/../scripts/patch-config.sh" config.h \
+&& sh "$PIXI_PROJECT_ROOT/scripts/patch-config.sh" config.h \
 && make utils \
 && sh ./configure gnu parallel \
-&& sh "$PIXI_PROJECT_ROOT/../scripts/patch-config.sh" config.h
+&& sh "$PIXI_PROJECT_ROOT/scripts/patch-config.sh" config.h
 """
 outputs = ["pkg/dock6/bin/showbox", "pkg/dock6/bin/grid"]
 
