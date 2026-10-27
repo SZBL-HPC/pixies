@@ -93,6 +93,12 @@ cd pkg/dock6/install/test \
 && make -e -C ./mpi test rdkittest
 """
 
+[tasks.modulefile]
+description = "Generate modulefiles/dock6/6.13.1 so DOCK6 runs via module load, without Pixi."
+depends-on = ["mpi"]
+cmd = "sh \"$PIXI_PROJECT_ROOT/scripts/make-modulefile.sh\" \"$PIXI_PROJECT_ROOT\""
+outputs = ["modulefiles/dock6/6.13.1"]
+
 [tasks.check]
 description = "Print every non-empty *.dif left behind by a failed comparison."
 cmd = "cd pkg/dock6/install/test && make check"

@@ -103,3 +103,32 @@ Both sites are verified: `pixi run test` exits 0 with all MPI cases PASSED on
 `unable to open mca_accelerator_cuda: libcuda.so.1` warning on login nodes
 because the selected module also ships the CUDA accelerator component.
 
+### Using DOCK6 without Pixi
+
+Pixi is only needed to build. `scripts/make-modulefile.sh` writes
+`modulefiles/dock6/<version>`, an environment-modules file that loads the
+matching cluster GCC + OpenMPI, sets `DOCK6_HOME`, and prepends
+`pkg/dock6/bin` to `PATH`. The dependency lines are picked from the local
+module tree, so the same script works on both clusters:
+
+```bash
+cd /lustre/software/pixi/dock6        # or /lenovofs1/software/pixi/dock6
+./scripts/make-modulefile.sh          # -> modulefiles/dock6/6.13.1
+
+module use /lustre/software/pixi/dock6/modulefiles
+module load dock6/6.13.1
+mpirun -np 2 dock6.mpi -i input.dockin -o output.dockmpiout
+```
+
+`pixi run modulefile` does the same thing through the workspace. The generated
+file is not committed: it contains absolute install paths. Two copies generated
+on the actual clusters are kept for reference under `modulefiles/ln01/` and
+`modulefiles/ln03/`; they differ only in the install prefix and in the module
+that provides OpenMPI.
+
+`slurm1.sh` (cluster 1) and `slurm2.sh` (cluster 2) replay the upstream MPI
+docking cases with `module load dock6/6.13.1` alone, no Pixi and no `make`.
+Submit them from `dock6/hpc`; results land in
+`install/test/hpcrun-<jobid>/` and are compared against the shipped `*.save`
+reference files with `dockdif`. Cluster 2 needs `--gres=gpu:1` because its QoS
+requires a GPU even for CPU-only jobs.
