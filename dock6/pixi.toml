@@ -1,0 +1,127 @@
+[workspace]
+authors = ["HU Xuesong <87519979+huxs001@users.noreply.github.com>"]
+channels = ["conda-forge", "bioconda"]
+name = "dock6"
+platforms = ["osx-arm64", { platform = "linux-64", glibc = "2.17" }]
+version = "0.1.0"
+
+[tasks._fetch]
+description = "Download the DOCK6 source archive for the selected release tag."
+args = [{ arg = "version", default = "v6.13.1" }]
+cmd = """
+mkdir -p pkg \
+&& test -s pkg/dock6-{{ version }}.tar.gz || \
+    curl -L -C - -o pkg/dock6-{{ version }}.tar.gz \
+        https://codeload.github.com/docking-org/dock6/tar.gz/refs/tags/{{ version }}
+"""
+outputs = ["pkg/dock6-{{ version }}.tar.gz"]
+
+[tasks._unpack]
+description = "Unpack the DOCK6 source archive into pkg/dock6."
+args = [{ arg = "version", default = "v6.13.1" }]
+depends-on = [{ task = "_fetch", args = ["{{ version }}"] }]
+cmd = """
+rm -rf pkg/dock6 \
+&& mkdir -p pkg/dock6 \
+&& tar -xzf pkg/dock6-{{ version }}.tar.gz \
+    --strip-components=1 -C pkg/dock6 \
+&& echo {{ version }} > pkg/dock6/.dock6-release \
+&& chmod +x pkg/dock6/install/configure \
+&& grep -rlI '^#!' pkg/dock6 | xargs chmod +x
+"""
+outputs = ["pkg/dock6/.dock6-release"]
+
+[tasks.clone]
+description = "Fetch and unpack the DOCK6 source tree."
+depends-on = ["_unpack"]
+
+[tasks.configure]
+description = "Generate install/config.h for the serial gcc/g++/gfortran build."
+depends-on = ["clone"]
+cmd = """
+cd pkg/dock6/install \
+&& sh ./configure gnu \
+&& sh "$PIXI_PROJECT_ROOT/scripts/patch-config.sh" config.h
+"""
+
+[tasks.dock]
+description = "Build the serial executable bin/dock6."
+depends-on = ["configure"]
+cmd = "cd pkg/dock6/install && make dock"
+outputs = ["pkg/dock6/bin/dock6"]
+
+[tasks.utils]
+description = "Build the helper programs and scripts (sphgen, grid, teLeap, antechamber, ...)."
+depends-on = ["configure"]
+cmd = "cd pkg/dock6/install && make utils"
+
+[tasks.install]
+description = "Build and install all serial executables into pkg/dock6/bin."
+depends-on = ["configure"]
+cmd = "cd pkg/dock6/install && make install"
+outputs = ["pkg/dock6/bin/dock6"]
+
+[tasks.test]
+description = "Run the serial DOCK6 test suite. The MPI tests need `pixi run -e mpi test-mpi`."
+depends-on = ["install"]
+cmd = """
+cd pkg/dock6/install \
+&& make utils \
+&& cd test \
+&& make silentclean \
+&& make sampling traditional gist gbsa scoresofscores amberdock \
+        filtering denovo chemgrid
+"""
+
+[tasks.parallel]
+description = "Build bin/dock6.mpi (requires the mpi environment), then restore the serial configuration."
+depends-on = ["clone"]
+cmd = """
+cd pkg/dock6/install \
+&& sh ./configure gnu parallel \
+&& sh "$PIXI_PROJECT_ROOT/scripts/patch-config.sh" config.h \
+&& make parallel \
+&& sh ./configure gnu \
+&& sh "$PIXI_PROJECT_ROOT/scripts/patch-config.sh" config.h \
+&& make cleandock
+"""
+outputs = ["pkg/dock6/bin/dock6.mpi"]
+
+[tasks.test-mpi]
+description = "Run the MPI test suite (requires the mpi environment)."
+depends-on = ["parallel"]
+cmd = "cd pkg/dock6/install/test && make -e -C ./mpi test rdkittest"
+
+[tasks.check]
+description = "Print every non-empty *.dif left behind by a failed comparison."
+cmd = "cd pkg/dock6/install/test && make check"
+
+[tasks.clean]
+cmd = "cd pkg/dock6/install && make clean"
+
+[tasks.distclean]
+cmd = "cd pkg/dock6/install && make distclean"
+
+[activation.env]
+DOCK6_HOME = "$PIXI_PROJECT_ROOT/pkg/dock6"
+PATH = "$PIXI_PROJECT_ROOT/pkg/dock6/bin:$PATH"
+
+[dependencies]
+bison = ">=3.8.2,<4"
+cxx-compiler = ">=2.0.0,<3"
+flex = ">=2.6.4,<3"
+fortran-compiler = ">=2.0.0,<3"
+make = ">=4.4.1,<5"
+perl = ">=5.32,<6"
+python = ">=3.12,<4"
+zlib = ">=1.3,<2"
+
+[feature.mpi.dependencies]
+mpich = ">=4,<6"
+
+[feature.mpi.activation.env]
+MPI_HOME = "$CONDA_PREFIX"
+
+[environments]
+default = { features = [], solve-group = "default" }
+mpi = { features = ["mpi"], solve-group = "default" }
