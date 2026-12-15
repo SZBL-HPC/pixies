@@ -132,3 +132,95 @@ Submit them from `dock6/hpc`; results land in
 `install/test/hpcrun-<jobid>/` and are compared against the shipped `*.save`
 reference files with `dockdif`. Cluster 2 needs `--gres=gpu:1` because its QoS
 requires a GPU even for CPU-only jobs.
+
+## foundry (RFdiffusion3)
+
+`rc-foundry` is not on conda-forge, so only `rc-foundry[rfd3]` (which drags in
+`atomworks` and `pymol-remote`) is installed from PyPI; every other dependency is
+solved from conda-forge. Site install: `/lustre/software/pixi/foundry` on `ln01`.
+
+```bash
+cd foundry
+pixi install
+pixi run patch          # required on CentOS 7 nodes, see below
+pixi run --as-is rfd3 --help
+```
+
+The platform is declared with the CUDA virtual package rather than
+`[system-requirements]`, which Pixi 0.86 no longer accepts:
+
+```toml
+platforms = [{ name = "gpu-linux", subdir = "linux-64", cuda = "12.4" }]
+```
+
+`pytorch = "2.11.*"` resolves to `2.11.0 cuda129_mkl_py312`; the CUDA 12.9 runtime
+works against the 12.4 driver. `biotite` is pinned to `1.6.0` because
+`atomworks < 3.1` requires it — only `atomworks 3.1.2` accepts `2.0`.
+
+### glibc 2.17 on the cluster
+
+conda-forge's `cuda-cupti-12.9.79-h676940d_2` is built against glibc 2.25 while
+the nodes run CentOS 7 (libc 2.17), so `import torch` dies with
+
+```
+ImportError: /lib64/libc.so.6: version `GLIBC_2.25' not found
+  (required by .../envs/default/lib/libcupti.so.12)
+```
+
+`getconf GNU_LIBC_VERSION` reports 2.44 here, but that comes from the nix `ldd`
+earlier in `PATH`, so Pixi assumed the default 2.28 sysroot while solving. All the
+other CUDA libraries (`libpython`, `libcublas`, `libcudnn`) are 2.17-compatible;
+only CUPTI is not.
+
+`scripts/patch-glibc.sh` (exposed as `pixi run patch`) fixes this without
+touching the solver:
+
+1. points `bin/python3.12` at the nix glibc loader
+   (`/nix/var/nix/profiles/nss/shared/lib/ld-linux-x86-64.so.2`) and sets its
+   rpath to `$ORIGIN/../lib:/nix/var/nix/profiles/nss/shared/lib`;
+2. appends the absolute `<env>/lib` to the rpath of torch's
+   `libtorch_global_deps.so`. That file needs `libmkl_intel_lp64.so.3` from the
+   environment root, and `torch/lib/libtorch_global_deps.so` is a symlink, so its
+   own `$ORIGIN` entries do not resolve.
+
+The script is idempotent and must be rerun after every `pixi install` or
+`pixi add`, because Pixi relinks `python3.12` and drops the interpreter patch.
+
+### Checkpoints
+
+```toml
+[activation.env]
+FOUNDRY_CHECKPOINT_DIRS = "$PIXI_PROJECT_ROOT/checkpoints"
+FOUNDRY_CHECKPOINTS_DIR = "$PIXI_PROJECT_ROOT/checkpoints"
+```
+
+`foundry install <model>` takes the first directory of
+`FOUNDRY_CHECKPOINT_DIRS`, so weights land in the workspace's `checkpoints/`.
+Do not pass `--checkpoint-dir`: the CLI then also writes the path into a `.env`
+file. `rfd3` is `rfd3_latest.ckpt`, 2690316669 bytes, from
+`https://files.ipd.uw.edu/pub/rfd3/rfd3_foundry_2025_12_01_remapped.ckpt`; the
+upstream registry carries no `sha256`, so only the size can be checked.
+
+### Demo
+
+`demo/examples/demo.json` refers to `../input_pdbs/*.pdb`, so the directory layout
+is fixed:
+
+```bash
+cd demo/examples
+pixi run --as-is rfd3 design out_dir=demo_output inputs=demo.json
+```
+
+`scripts/demo_run.sh` is the batch wrapper: it prints `nvidia-smi`,
+`torch.cuda.is_available()` and then runs the demo, e.g.
+`sbatch -p gpu-1 --gres=gpu:1 -c 8 -t 60 scripts/demo_run.sh`.
+
+### Downloading the weights
+
+Login nodes have no direct egress; everything goes through the site proxy
+`http://12.12.12.102:7777`, which delivers roughly 9 KB/s per connection (340 KB/s
+with 32 parallel range requests) — unusable for 2.7 GB. Large files are fetched on
+`pve` (direct egress, 20-50 MB/s, whose `/tmp` is tmpfs so the download does not
+wear the SSD) and dropped into the cluster through its sshfs mount of `/lustre`
+(`/lustre/home/tmp/`), then verified by size and md5 before being moved into
+`checkpoints/`.
