@@ -14,6 +14,6 @@ print(\"available\", torch.cuda.is_available())
 if torch.cuda.is_available():
     print(\"dev\", torch.cuda.get_device_name(0))
 "
-pixi run --as-is rfd3 design out_dir=demo_output inputs=demo.json 2>&1 | tail -40
+time pixi run --as-is rfd3 design out_dir="${OUT_DIR:-demo_output}" inputs=demo.json
 echo "=== output ==="
-ls -l demo_output 2>/dev/null | head -20
+find "${OUT_DIR:-demo_output}" -type f 2>/dev/null | head -20
