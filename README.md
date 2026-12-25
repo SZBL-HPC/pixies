@@ -243,6 +243,11 @@ The workspace sets `BINDCRAFT_AF2_PARAMS` to the site-wide AlphaFold2 parameters
 (`/flashfs1/public/alphafold_data/params`) and keeps the weight and compile
 caches in `weights/` inside the project.
 
+On the RTX 4090D nodes (`NV_4090D` on `ln03`, driver 570) the default
+`attention_backend=auto` (cuDNN fused attention) aborts the first gradient step
+with `INTERNAL: ... cuModuleGetFunction ... cudaErrorInvalidValue`; run there
+with `--set attention_backend=chunked`.
+
 ## RFD4-Proteina
 
 All-atom design model on PyTorch. `atomworks`, `tmol`, the cuEquivariance CUDA
