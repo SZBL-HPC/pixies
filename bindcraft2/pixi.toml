@@ -39,8 +39,8 @@ cuequivariance-ops-cu12 = ">=0.11,<0.12"
 bindcraft = { path = ".", editable = true }
 
 [activation.env]
-# AlphaFold 参数用站点公共副本（手册 6.2 推荐全闪存储 /flashfs1，5.3 GB 不用再下）
-BINDCRAFT_AF2_PARAMS = "/flashfs1/public/alphafold_data/params"
+# AlphaFold 参数走项目内的软链接 weights/alphafold，安装时指向站点公共副本（5.3 GB 不用再下）
+BINDCRAFT_AF2_PARAMS = "$PIXI_PROJECT_ROOT/weights/alphafold"
 # 其余缓存（编译产物等）放项目目录，不进 home
 BINDCRAFT_WEIGHTS = "$PIXI_PROJECT_ROOT/weights"
 JAX_COMPILATION_CACHE_DIR = "$PIXI_PROJECT_ROOT/weights/compile_cache"

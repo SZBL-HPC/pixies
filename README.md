@@ -239,9 +239,11 @@ pixi run patch          # required on CentOS 7 nodes, see foundry above
 pixi run --as-is bindcraft --help
 ```
 
-The workspace sets `BINDCRAFT_AF2_PARAMS` to the site-wide AlphaFold2 parameters
-(`/flashfs1/public/alphafold_data/params`) and keeps the weight and compile
-caches in `weights/` inside the project.
+The workspace sets `BINDCRAFT_AF2_PARAMS` to `weights/alphafold` inside the
+project; after `pixi install`, point that symlink at the site-wide AlphaFold2
+parameters once (`ln -sfn /flashfs1/public/alphafold_data/params weights/alphafold`
+on `ln01`, `/lenovofs1/public_data/alphafold_data/params` on `ln03`). Weight and
+compile caches also live under `weights/`.
 
 On the RTX 4090D nodes (`NV_4090D` on `ln03`, driver 570) the default
 `attention_backend=auto` (cuDNN fused attention) aborts the first gradient step
