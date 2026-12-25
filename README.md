@@ -224,3 +224,42 @@ with 32 parallel range requests) — unusable for 2.7 GB. Large files are fetche
 wear the SSD) and dropped into the cluster through its sshfs mount of `/lustre`
 (`/lustre/home/tmp/`), then verified by size and md5 before being moved into
 `checkpoints/`.
+
+## BindCraft2
+
+Binder design suite on JAX. `cuequivariance-ops-cu12` and the editable `bindcraft`
+package come from PyPI; everything else — including jax 0.11.2, the cuda129
+`jaxlib` (which bundles the jax-cuda12 plugin) and the CUDA 12.9 runtime — is
+solved from conda-forge. Site install: `/lustre/software/pixi/bindcraft2` on `ln01`.
+
+```bash
+cd bindcraft2
+pixi install
+pixi run patch          # required on CentOS 7 nodes, see foundry above
+pixi run --as-is bindcraft --help
+```
+
+The workspace sets `BINDCRAFT_AF2_PARAMS` to the site-wide AlphaFold2 parameters
+(`/flashfs1/public/alphafold_data/params`) and keeps the weight and compile
+caches in `weights/` inside the project.
+
+## RFD4-Proteina
+
+All-atom design model on PyTorch. `atomworks`, `tmol`, the cuEquivariance CUDA
+operator wheels, `openbabel-wheel` and the editable `rfd4-proteina` package come
+from PyPI; `pytorch 2.14.1` (cuda129), `biotite 1.6.0`, `lightning`, `peft` and
+`cuequivariance(-torch) 0.13` are solved from conda-forge. Site install:
+`/lustre/software/pixi/rfd4` on `ln01`.
+
+```bash
+cd rfd4
+pixi install
+pixi run patch          # python loader, torch rpath, openbabel .so rpath
+pixi run --as-is rfd4-generate --help
+```
+
+Weights (`nvidia/RFD4-Proteina`, `config.json` + `model.safetensors`, 1.74 GB)
+live in `hf_cache/`, and the activation sets `HF_HOME`,
+`HF_ENDPOINT=https://hf-mirror.com` and `HF_HUB_OFFLINE=1` because
+huggingface.co is unreachable from the cluster. Generation requires a GPU; on a
+CPU node `rfd4-generate` exits with Lightning's `No supported gpu backend found!`.

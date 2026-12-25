@@ -1,0 +1,46 @@
+[workspace]
+authors = ["HU Xuesong <87519979+huxs001@users.noreply.github.com>"]
+channels = ["conda-forge"]
+name = "bindcraft2"
+platforms = [{ name = "gpu-linux", subdir = "linux-64", cuda = "12.9" }]
+version = "0.1.0"
+
+[tasks]
+# pixi install 更新环境后重新打 glibc 补丁（解释器），幂等可重复执行
+patch = "scripts/patch-glibc.sh"
+
+[dependencies]
+python = "3.12.*"
+# ---- bindcraft 依赖（conda-forge 有的一律走 conda）----
+jax = "0.11.*"
+jaxlib = "0.11.*"          # cuda=12.9 平台上解出 cuda129 构建，内含 jax-cuda12-plugin/pjrt
+dm-haiku = "*"
+optax = "*"
+biotite = ">=2.0"
+matplotlib = "*"
+numpy = "*"
+scipy = "*"
+ml-collections = "*"
+absl-py = "*"
+cuequivariance-jax = ">=0.11,<0.12"
+# ---- CUDA 12.9 运行时（代替 PyPI 的 nvidia-* wheel）----
+cuda-cudart = "12.9.*"
+cuda-cupti = "12.9.*"
+cuda-nvrtc = "12.9.*"
+libcublas = "12.9.*"
+libcufft = "*"
+libcusolver = "*"
+libcusparse = "*"
+libnvjitlink = "12.9.*"
+libcudnn = "*"
+
+[pypi-dependencies]
+cuequivariance-ops-cu12 = ">=0.11,<0.12"
+bindcraft = { path = ".", editable = true }
+
+[activation.env]
+# AlphaFold 参数用站点公共副本（手册 6.2 推荐全闪存储 /flashfs1，5.3 GB 不用再下）
+BINDCRAFT_AF2_PARAMS = "/flashfs1/public/alphafold_data/params"
+# 其余缓存（编译产物等）放项目目录，不进 home
+BINDCRAFT_WEIGHTS = "$PIXI_PROJECT_ROOT/weights"
+JAX_COMPILATION_CACHE_DIR = "$PIXI_PROJECT_ROOT/weights/compile_cache"

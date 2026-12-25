@@ -1,0 +1,89 @@
+[workspace]
+authors = ["HU Xuesong <87519979+huxs001@users.noreply.github.com>"]
+channels = ["conda-forge"]
+name = "rfd4"
+platforms = [{ name = "gpu-linux", subdir = "linux-64", cuda = "12.9" }]
+version = "0.1.0"
+
+[tasks]
+# pixi install 更新环境后重新打 glibc 补丁（解释器 + torch rpath），幂等可重复执行
+patch = "scripts/patch-glibc.sh"
+
+[dependencies]
+python = "3.12.*"
+# ---- rfd4-proteina 依赖（conda-forge 有的一律走 conda）----
+pytorch = "2.14.*"       # 上游 CUDA 12 档位核对过 2.14；cuda=12.9 解出 cuda129 构建
+biotite = "==1.6.0"      # atomworks < 3.1 与 tmol 都硬钉 1.6.0
+rootutils = ">=1.0.7,<1.1"
+hydra-core = ">=1.3,<1.4"
+environs = ">=11,<12"
+huggingface_hub = ">=1.0,<2"
+safetensors = ">=0.4,<1"
+wandb = ">=0.15.10,<1"
+rich = ">=13.9.4"
+loguru = "*"
+jaxtyping = ">=0.2.17,<1"
+beartype = ">=0.18,<1"
+lightning = ">=2.6.0"
+peft = ">=0.21.2,<0.22"
+einops = ">=0.8,<1"
+opt_einsum = ">=3.4,<4"
+numpy = ">=1.25"
+scipy = ">=1.13.1"
+pandas = ">=2,<3"
+pyyaml = ">=6.0"
+toolz = "*"
+fire = "*"
+networkx = "*"
+anarcii = ">=2.0.8,<3"
+assertpy = "*"
+# ---- all-cuda12 extra 里 conda-forge 有的部分 ----
+posebusters = "*"
+matplotlib = "*"
+scikit-learn = "*"
+boto3 = ">=1.34,<2"
+cuequivariance = ">=0.13,<0.14"
+cuequivariance-torch = ">=0.13,<0.14"
+
+# ---- atomworks / tmol 的传递依赖（能从 conda-forge 拿的一律走 conda）----
+rdkit = ">=2024.3.5"
+pillow = ">=12.3.0"
+zstandard = ">=0.21"
+pyarrow = ">=23.0.1"
+numba = ">=0.60"
+llvmlite = "*"
+cython = "*"
+cytoolz = "*"
+attrs = "*"
+attrs-strict = ">=1,<2"
+cattrs = "*"
+frozendict = "*"
+typing_inspect = "*"
+typing_extensions = "*"
+sparse = ">=0.13"
+astor = "*"
+mypy_extensions = "*"
+pint = ">=0.23,<1"
+decorator = "*"
+py3dmol = "*"
+flexcache = "*"
+flexparser = "*"
+xorg-libxrender = ">=0.9.13,<0.10"
+xorg-libxext = ">=1.3.7,<2"
+xorg-libx11 = ">=1.8.14,<2"
+
+[pypi-dependencies]
+# atomworks / tmol / cuequivariance 的 CUDA 算子包只有 PyPI 有
+atomworks = { version = ">=3.0.4,<3.1", extras = ["ml", "openbabel"] }
+tmol = { version = ">=0.2.0,<0.3", extras = ["cu12"] }
+cuequivariance-ops-cu12 = ">=0.13,<0.14"
+cuequivariance-ops-torch-cu12 = ">=0.13,<0.14"
+rfd4-proteina = { path = ".", editable = true }
+
+[activation.env]
+# 模型权重缓存与数据放项目目录，不进 home；huggingface.co 直连不通，走镜像
+HF_HOME = "$PIXI_PROJECT_ROOT/hf_cache"
+HF_ENDPOINT = "https://hf-mirror.com"
+# 权重已在 hf_cache 里，离线读缓存，避免访问不到 HF 时长时间重试
+HF_HUB_OFFLINE = "1"
+DATA_PATH = "$PIXI_PROJECT_ROOT/data_path"
