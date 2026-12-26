@@ -230,12 +230,13 @@ wear the SSD) and dropped into the cluster through its sshfs mount of `/lustre`
 Binder design suite on JAX. `cuequivariance-ops-cu12` and the editable `bindcraft`
 package come from PyPI; everything else — including jax 0.11.2, the cuda129
 `jaxlib` (which bundles the jax-cuda12 plugin) and the CUDA 12.9 runtime — is
-solved from conda-forge. Site install: `/lustre/software/pixi/bindcraft2` on `ln01`.
+solved from conda-forge. Site install: `/lustre/software/pixi/bindcraft2` on `ln01`,
+`/lenovofs1/software/pixi/bindcraft2` on `ln03`.
 
 ```bash
 cd bindcraft2
 pixi install
-pixi run patch          # required on CentOS 7 nodes, see foundry above
+pixi run patch          # CentOS 7 (ln01) only; ln03 is EL8 with glibc 2.28, skip there
 pixi run --as-is bindcraft --help
 ```
 
@@ -248,7 +249,13 @@ compile caches also live under `weights/`.
 On the RTX 4090D nodes (`NV_4090D` on `ln03`, driver 570) the default
 `attention_backend=auto` (cuDNN fused attention) aborts the first gradient step
 with `INTERNAL: ... cuModuleGetFunction ... cudaErrorInvalidValue`; run there
-with `--set attention_backend=chunked`.
+with `--set attention_backend=chunked` (verified on `ln03`: 1 accepted design
+after 28 trajectories in ~1 h).
+
+A campaign uses every GPU it can see (`CUDA_VISIBLE_DEVICES`, else `nvidia-smi`)
+and packs several workers per card by free memory, so requesting more cards in
+Slurm (`--gres=gpu:N`, 8 4090D per `gn` node) scales out without extra settings
+(`workers_per_gpu`, `design_workers`, `gpu_ids`, `auto_multi_gpu` override it).
 
 ## RFD4-Proteina
 
@@ -256,14 +263,20 @@ All-atom design model on PyTorch. `atomworks`, `tmol`, the cuEquivariance CUDA
 operator wheels, `openbabel-wheel` and the editable `rfd4-proteina` package come
 from PyPI; `pytorch 2.14.1` (cuda129), `biotite 1.6.0`, `lightning`, `peft` and
 `cuequivariance(-torch) 0.13` are solved from conda-forge. Site install:
-`/lustre/software/pixi/rfd4` on `ln01`.
+`/lustre/software/pixi/rfd4` on `ln01`, `/lenovofs1/software/pixi/rfd4` on `ln03`.
 
 ```bash
 cd rfd4
 pixi install
-pixi run patch          # python loader, torch rpath, openbabel .so rpath
+pixi run patch          # CentOS 7 (ln01) only; ln03 is EL8 with glibc 2.28, skip there
 pixi run --as-is rfd4-generate --help
 ```
+
+`cuda-cudart-dev` and `cuda-driver-dev` are in the dependencies because
+`torch.compile` runs Triton, which shells out to gcc for `cuda_utils.c` and needs
+`cuda.h` (the conda-forge `triton` package does not ship it). Verified on
+`ln03` `NV_4090D`: the `quickstart` generation runs and writes
+`inference_samples/5o45_cropped/5o45_cropped_generated.cif`.
 
 Weights (`nvidia/RFD4-Proteina`, `config.json` + `model.safetensors`, 1.74 GB)
 live in `hf_cache/`, and the activation sets `HF_HOME`,
