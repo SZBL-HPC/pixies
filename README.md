@@ -137,12 +137,13 @@ requires a GPU even for CPU-only jobs.
 
 `rc-foundry` is not on conda-forge, so only `rc-foundry[rfd3]` (which drags in
 `atomworks` and `pymol-remote`) is installed from PyPI; every other dependency is
-solved from conda-forge. Site install: `/lustre/software/pixi/foundry` on `ln01`.
+solved from conda-forge. Site install: `/lustre/software/pixi/foundry` on `ln01`,
+`/lenovofs1/software/pixi/foundry` on `ln03`.
 
 ```bash
 cd foundry
 pixi install
-pixi run patch          # required on CentOS 7 nodes, see below
+pixi run patch          # CentOS 7 (ln01) only; ln03 is EL8 with glibc 2.28, skip there
 pixi run --as-is rfd3 --help
 ```
 
@@ -156,6 +157,10 @@ platforms = [{ name = "gpu-linux", subdir = "linux-64", cuda = "12.4" }]
 `pytorch = "2.11.*"` resolves to `2.11.0 cuda129_mkl_py312`; the CUDA 12.9 runtime
 works against the 12.4 driver. `biotite` is pinned to `1.6.0` because
 `atomworks < 3.1` requires it — only `atomworks 3.1.2` accepts `2.0`.
+
+`cuda-cudart-dev` and `cuda-driver-dev` are in the dependencies because
+`torch.compile` runs Triton, which shells out to gcc for `cuda_utils.c` and needs
+`cuda.h` (the conda-forge `triton` package does not ship it).
 
 ### glibc 2.17 on the cluster
 
