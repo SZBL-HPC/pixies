@@ -147,16 +147,20 @@ pixi run patch          # CentOS 7 (ln01) only; ln03 is EL8 with glibc 2.28, ski
 pixi run --as-is rfd3 --help
 ```
 
-The platform is declared with the CUDA virtual package rather than
-`[system-requirements]`, which Pixi 0.86 no longer accepts:
+The platform is declared with the CUDA virtual package (`__cuda`, the driver's
+CUDA capability) rather than `[system-requirements]`, which Pixi 0.86 no longer
+accepts:
 
 ```toml
-platforms = [{ name = "gpu-linux", subdir = "linux-64", cuda = "12.4" }]
+platforms = [{ name = "gpu-linux", subdir = "linux-64", cuda = "12" }]
 ```
 
-`pytorch = "2.11.*"` resolves to `2.11.0 cuda129_mkl_py312`; the CUDA 12.9 runtime
-works against the 12.4 driver. `biotite` is pinned to `1.6.0` because
-`atomworks < 3.1` requires it — only `atomworks 3.1.2` accepts `2.0`.
+Without the CUDA declaration the solver drops every package that requires
+`__cuda` (it falls back to the CPU build of pytorch). `pytorch-gpu = "2.11.*"` is
+the conda-forge meta package that pins the CUDA build explicitly; it resolves to
+`pytorch 2.11.0 cuda129_mkl_py312` plus the CUDA 12.9 runtime from conda-forge.
+`biotite` is pinned to `1.6.0` because `atomworks < 3.1` requires it — only
+`atomworks 3.1.2` accepts `2.0`.
 
 `cuda-cudart-dev` and `cuda-driver-dev` are in the dependencies because
 `torch.compile` runs Triton, which shells out to gcc for `cuda_utils.c` and needs

@@ -2,7 +2,7 @@
 authors = ["HU Xuesong <87519979+huxs001@users.noreply.github.com>"]
 channels = ["conda-forge"]
 name = "foundry"
-platforms = [{ name = "gpu-linux", subdir = "linux-64", cuda = "12.4" }]
+platforms = [{ name = "gpu-linux", subdir = "linux-64", cuda = "12" }]
 version = "0.1.0"
 
 [tasks]
@@ -21,7 +21,8 @@ rich = ">=13.9.4"
 jaxtyping = ">=0.2.17"
 beartype = ">=0.18.0"
 typer = ">=0.20.0"
-pytorch = "2.11.*"
+# 元包，显式要 CUDA 版 pytorch（平台声明了 cuda，solver 才会接受依赖 __cuda 的 CUDA 构建）
+pytorch-gpu = "2.11.*"
 # triton 在 torch.compile 时用 gcc 编译 cuda_utils.c，需要 cuda.h（conda-forge 的 triton 不自带）
 cuda-cudart-dev = "12.9.*"
 cuda-driver-dev = "12.9.*"
