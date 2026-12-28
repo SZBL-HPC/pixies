@@ -252,8 +252,16 @@ pixi run --as-is bindcraft --help
 The workspace sets `BINDCRAFT_AF2_PARAMS` to `weights/alphafold` inside the
 project; after `pixi install`, point that symlink at the site-wide AlphaFold2
 parameters once (`ln -sfn /flashfs1/public/alphafold_data/params weights/alphafold`
-on `ln01`, `/lenovofs1/public_data/alphafold_data/params` on `ln03`). Weight and
-compile caches also live under `weights/`.
+on `ln01`, `/lenovofs1/public_data/alphafold_data/params` on `ln03`).
+`BINDCRAFT_WEIGHTS` points at `weights/` too. The XLA compile cache is left to
+bindcraft: it goes to `<project_folder>/compile_cache/<gpu card>` (or
+`~/.cache/bindcraft/compile_cache/<gpu card>` if that is not writable), so users
+of the shared install run from their own directory
+(`pixi run --as-is -m <project>/pixi.toml ... --set project_folder=<own dir>`).
+
+`platforms` declares `cuda = "12"` (the `__cuda` virtual package); without that
+declaration the solver cannot pick builds that require `__cuda`, which the
+cuda129 `jaxlib` build does.
 
 On the RTX 4090D nodes (`NV_4090D` on `ln03`, driver 570) the default
 `attention_backend=auto` (cuDNN fused attention) aborts the first gradient step
@@ -283,10 +291,13 @@ pixi run patch          # CentOS 7 (ln01) only; ln03 is EL8 with glibc 2.28, ski
 pixi run --as-is rfd4-generate --help
 ```
 
-`cuda-cudart-dev` and `cuda-driver-dev` are in the dependencies because
-`torch.compile` runs Triton, which shells out to gcc for `cuda_utils.c` and needs
-`cuda.h` (the conda-forge `triton` package does not ship it). Verified on
-`ln03` `NV_4090D`: the `quickstart` generation runs and writes
+`platforms` declares `cuda = "12"` (the `__cuda` virtual package) and the
+dependency is the `pytorch-gpu = "2.14.*"` meta package, so the solver picks the
+CUDA build of pytorch; without the `cuda` declaration the solve falls back to the
+CPU build. `cuda-cudart-dev` and `cuda-driver-dev` are in the dependencies
+because `torch.compile` runs Triton, which shells out to gcc for `cuda_utils.c`
+and needs `cuda.h` (the conda-forge `triton` package does not ship it). Verified
+on `ln03` `NV_4090D`: the `quickstart` generation runs and writes
 `inference_samples/5o45_cropped/5o45_cropped_generated.cif`.
 
 Weights (`nvidia/RFD4-Proteina`, `config.json` + `model.safetensors`, 1.74 GB)

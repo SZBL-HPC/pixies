@@ -2,7 +2,7 @@
 authors = ["HU Xuesong <87519979+huxs001@users.noreply.github.com>"]
 channels = ["conda-forge"]
 name = "rfd4"
-platforms = [{ name = "gpu-linux", subdir = "linux-64", cuda = "12.9" }]
+platforms = [{ name = "gpu-linux", subdir = "linux-64", cuda = "12" }]
 version = "0.1.0"
 
 [tasks]
@@ -12,7 +12,8 @@ patch = "scripts/patch-glibc.sh"
 [dependencies]
 python = "3.12.*"
 # ---- rfd4-proteina 依赖（conda-forge 有的一律走 conda）----
-pytorch = "2.14.*"       # 上游 CUDA 12 档位核对过 2.14；cuda=12.9 解出 cuda129 构建
+# 元包，显式要 CUDA 版 pytorch（上游 CUDA 12 档位核对过 2.14）；平台声明 cuda 后解出 cuda129 构建
+pytorch-gpu = "2.14.*"
 # triton 在 torch.compile 时用 gcc 编译 cuda_utils.c，需要 cuda.h（conda-forge 的 triton 不自带）
 cuda-cudart-dev = "12.9.*"
 cuda-driver-dev = "12.9.*"
