@@ -256,6 +256,8 @@ A campaign uses every GPU it can see (`CUDA_VISIBLE_DEVICES`, else `nvidia-smi`)
 and packs several workers per card by free memory, so requesting more cards in
 Slurm (`--gres=gpu:N`, 8 4090D per `gn` node) scales out without extra settings
 (`workers_per_gpu`, `design_workers`, `gpu_ids`, `auto_multi_gpu` override it).
+Measured on `ln03`: 1 card = 28 trajectories, 1 accepted in 62 min; 4 cards
+(4 workers, 1 per card) = 75 trajectories, 5 accepted in 41 min.
 
 ## RFD4-Proteina
 
